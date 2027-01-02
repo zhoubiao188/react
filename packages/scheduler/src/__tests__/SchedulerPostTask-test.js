@@ -169,6 +169,52 @@ describe('SchedulerPostTask', () => {
     };
   }
 
+  it('preserves the receiver, arguments, and return value of a wrapped callback', () => {
+    const receiver = {};
+    const result = {};
+    const callback = jest.fn(function () {
+      expect(Scheduler.unstable_getCurrentPriorityLevel()).toBe(
+        UserBlockingPriority,
+      );
+      return result;
+    });
+    const wrapped = Scheduler.unstable_runWithPriority(
+      UserBlockingPriority,
+      () => Scheduler.unstable_wrapCallback(callback),
+    );
+
+    Scheduler.unstable_runWithPriority(LowPriority, () => {
+      expect(wrapped.call(receiver, 'event', 42)).toBe(result);
+      expect(Scheduler.unstable_getCurrentPriorityLevel()).toBe(LowPriority);
+    });
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith('event', 42);
+    expect(callback.mock.contexts[0]).toBe(receiver);
+    expect(Scheduler.unstable_getCurrentPriorityLevel()).toBe(NormalPriority);
+  });
+
+  it('restores the calling priority when a wrapped callback throws', () => {
+    const error = new Error('Oops!');
+    const wrapped = Scheduler.unstable_runWithPriority(
+      UserBlockingPriority,
+      () =>
+        Scheduler.unstable_wrapCallback(() => {
+          expect(Scheduler.unstable_getCurrentPriorityLevel()).toBe(
+            UserBlockingPriority,
+          );
+          throw error;
+        }),
+    );
+
+    Scheduler.unstable_runWithPriority(LowPriority, () => {
+      expect(wrapped).toThrow(error);
+      expect(Scheduler.unstable_getCurrentPriorityLevel()).toBe(LowPriority);
+    });
+
+    expect(Scheduler.unstable_getCurrentPriorityLevel()).toBe(NormalPriority);
+  });
+
   it('task that finishes before deadline', () => {
     scheduleCallback(NormalPriority, () => {
       runtime.log('A');

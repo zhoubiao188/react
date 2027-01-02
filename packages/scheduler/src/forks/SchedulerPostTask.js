@@ -220,13 +220,17 @@ export function unstable_next<T>(callback: () => T): T {
   }
 }
 
-export function unstable_wrapCallback<T>(callback: () => T): () => T {
+export function unstable_wrapCallback<T: (...Array<mixed>) => mixed>(
+  callback: T,
+): T {
   const parentPriorityLevel = currentPriorityLevel_DEPRECATED;
-  return () => {
+  // $FlowFixMe[incompatible-type]
+  // $FlowFixMe[missing-this-annot]
+  return function () {
     const previousPriorityLevel = currentPriorityLevel_DEPRECATED;
     currentPriorityLevel_DEPRECATED = parentPriorityLevel;
     try {
-      return callback();
+      return callback.apply(this, arguments);
     } finally {
       currentPriorityLevel_DEPRECATED = previousPriorityLevel;
     }
